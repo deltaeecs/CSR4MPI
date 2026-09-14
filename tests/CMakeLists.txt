@@ -29,7 +29,7 @@ else()
     message(WARNING "MPI launcher not found; MPI tests may not run")
 endif()
 
-add_executable(csr4mpi_tests
+set(_CSR4MPI_TEST_SOURCES
     test_csr_matrix.cpp
     test_csr_builder.cpp
     test_csrcomm_optimization.cpp
@@ -43,6 +43,11 @@ add_executable(csr4mpi_tests
     test_mpi_symmetric_spmm.cpp
     test_all_scalar_types.cpp
 )
+if(CSR4MPI_ENABLE_PETSC)
+    list(APPEND _CSR4MPI_TEST_SOURCES test_petsc_preconditioners.cpp)
+endif()
+
+add_executable(csr4mpi_tests ${_CSR4MPI_TEST_SOURCES})
 
 target_link_libraries(csr4mpi_tests PRIVATE csr4mpi GTest::gtest_main)
 target_compile_definitions(csr4mpi_tests PRIVATE CSR4MPI_SOURCE_DIR="${CSR4MPI_SOURCE_DIR}")

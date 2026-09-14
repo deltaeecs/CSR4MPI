@@ -8,20 +8,57 @@
 #include "petscvec.h"
 #endif
 
-// For diagnostic logging
+// For diagnostic logging. The host project (DCnOVA) provides core/Logger.h;
+// when built standalone (e.g. CSR4MPI), degrade to no-op macros so this header
+// remains self-contained.
 #ifdef DCNOVA_USE_PETSC
+#if __has_include("core/Logger.h")
 #include "core/Logger.h"
+#else
+#define DC_ERROR(...) ((void)0)
+#define DC_INFO(...) ((void)0)
+#endif
 #endif
 
 namespace csr4mpi {
 
 template <typename Scalar>
 class cPetscAdapter {
+#ifdef DCNOVA_USE_PETSC
+    // PETSc is built with a fixed PetscScalar (double or std::complex<double>).
+    // A blind reinterpret_cast between Scalar and PetscScalar is only valid
+    // when their sizes match exactly; otherwise it reads memory at the wrong
+    // width and silently produces garbage values.
+    static bool CheckScalarCompatible()
+    {
+        if (sizeof(Scalar) != sizeof(PetscScalar)) {
+            DC_ERROR("PetscAdapter: sizeof(Scalar)={} != sizeof(PetscScalar)={}; "
+                     "this PETSc build cannot represent this scalar type. "
+                     "Rebuild PETSc with matching --with-precision/--with-scalar-type, "
+                     "or convert the matrix to the matching scalar type.",
+                sizeof(Scalar), sizeof(PetscScalar));
+            return false;
+        }
+        return true;
+    }
+#endif
+
 public:
 #ifdef DCNOVA_USE_PETSC
     // Zero-copy (if possible) creation of PETSc Matrix from CSR4MPI Matrix
     static bool CreateMat(const cCSRMatrix<Scalar>& A, Mat* pMat, MPI_Comm comm)
     {
+        if (!CheckScalarCompatible()) {
+            return false;
+        }
+        {
+            PetscBool bInitialized = PETSC_FALSE;
+            PetscInitialized(&bInitialized);
+            if (!bInitialized) {
+                DC_ERROR("PetscAdapter::CreateMat() - PetscInitialize() has not been called.");
+                return false;
+            }
+        }
         PetscInt m = (PetscInt)(A.iGlobalRowEnd() - A.iGlobalRowBegin());
         PetscInt n = (PetscInt)A.iGlobalColCount();
 
@@ -136,7 +173,8 @@ public:
                         cols_buffer[k] = (PetscInt)colInd[start + k];
                     }
 
-                    // Values can be passed directly if Scalar == PetscScalar (double usually)
+                    // Values passed directly; guarded by CheckScalarCompatible()
+                    // so reinterpret_cast to PetscScalar is width-safe here.
                     const Scalar* v_ptr = &values[start];
                     MatSetValues(*pMat, 1, &globalRow, ncols, cols_buffer.data(), (const PetscScalar*)v_ptr, INSERT_VALUES);
                 }

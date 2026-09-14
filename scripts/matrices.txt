@@ -1,0 +1,5 @@
+# Each line: full URL to a .tar.gz containing MatrixMarket .mtx inside <Matrix>/<Matrix>.mtx
+# Lines starting with # are ignored.
+# Example entries (replace with working URLs):
+# https://your-storage.example.com/MM/Boeing/bcsstk13.tar.gz
+# https://your-storage.example.com/MM/HB/add32.tar.gz
