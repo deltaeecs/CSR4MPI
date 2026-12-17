@@ -58,6 +58,13 @@ public:
         m_vTriplets.clear();
     }
 
+    // Read-only access to the accumulated triplets (for merging builders,
+    // e.g. per-thread/per-box builders into one rank-global builder).
+    const std::vector<cTriplet<Scalar>>& Triplets() const
+    {
+        return m_vTriplets;
+    }
+
     // Build the CSR matrix with automatic deduplication.
     //
     // Sort-based pipeline (issue #7): the previous implementation deduplicated
